@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Jeopardy Buzzer</title>
+
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+<style>
+
+body {
+    font-family: Arial;
+    text-align:center;
+    margin-top:40px;
+}
+
+input {
+    font-size:30px;
+    width:80%;
+    padding:10px;
+}
+
+button {
+
+    width:85%;
+    height:120px;
+    font-size:45px;
+    border-radius:20px;
+
+}
+
+#buzz {
+
+    background:red;
+    color:white;
+    display:none;
+
+}
+
+#status {
+
+    font-size:25px;
+
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<h1>🎯 Jeopardy</h1>
+
+
+<div id="login">
+
+<input id="name"
+placeholder="Your name">
+
+<br><br>
+
+<button onclick="join()">
+Join Game
+</button>
+
+</div>
+
+
+
+<div id="game" style="display:none">
+
+
+<h2 id="player"></h2>
+
+
+<h2 id="category">
+Waiting...
+</h2>
+
+
+<h3 id="value"></h3>
+
+
+<p id="status">
+Waiting for host...
+</p>
+
+
+<button id="buzz"
+onclick="buzz()">
+BUZZ
+</button>
+
+
+</div>
+
+
+
+<script>
+
+
+const socket = io();
+
+
+
+function join(){
+
+let name =
+document.getElementById("name").value;
+
+
+if(name.trim()=="")
+    return;
+
+
+socket.emit(
+"join",
+{
+name:name
+}
+);
+
+
+document.getElementById(
+"login"
+).style.display="none";
+
+
+document.getElementById(
+"game"
+).style.display="block";
+
+
+document.getElementById(
+"player"
+).innerHTML =
+"Playing as "+name;
+
+}
+
+
+
+socket.on(
+"question",
+(data)=>{
+
+
+document.getElementById(
+"category"
+).innerHTML=data.category;
+
+
+document.getElementById(
+"value"
+).innerHTML="$"+data.value;
+
+
+document.getElementById(
+"status"
+).innerHTML =
+"BUZZ IN!";
+
+
+document.getElementById(
+"buzz"
+).style.display="block";
+
+
+});
+
+
+
+socket.on(
+"buzz_result",
+(data)=>{
+
+
+document.getElementById(
+"status"
+).innerHTML =
+data.player+" buzzed first!";
+
+
+document.getElementById(
+"buzz"
+).disabled=true;
+
+
+});
+
+
+
+socket.on(
+"reset_buzzer",
+()=>{
+
+
+document.getElementById(
+"buzz"
+).disabled=false;
+
+
+document.getElementById(
+"buzz"
+).style.display="none";
+
+
+document.getElementById(
+"status"
+).innerHTML =
+"Waiting for next clue...";
+
+
+});
+
+
+
+function buzz(){
+
+socket.emit(
+"buzz"
+);
+
+document.getElementById(
+"buzz"
+).disabled=true;
+
+}
+
+
+
+</script>
+
+
+</body>
+
+</html>
+
+
+
+socket.on(
+"buzz_result",
+(data)=>{
+
+
+alert(
+data.player+" buzzed!"
+);
+
+
+});
+
+
+
+</script>
+
+
+</body>
+
+</html>

@@ -1,0 +1,7 @@
+PySide6
+pandas
+openpyxl
+fastapi
+uvicorn[standard]
+qrcode[pil]
+rapidfuzz
