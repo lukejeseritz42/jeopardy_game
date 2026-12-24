@@ -191,6 +191,76 @@ let wagerMin = 0;
 let wagerMax = 0;
 let finalTimer = null;
 let finalWagerMax = 0;
+let wakeLock = null;
+let wakeLockRequestPending = false;
+let keepAwakeCanvas = null;
+let keepAwakeVideo = null;
+
+function startKeepAwakeFallback() {
+  if (!keepAwakeVideo) {
+    if (typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+      console.warn("This browser does not support the keep-awake fallback.");
+      return;
+    }
+
+    try {
+      keepAwakeCanvas = document.createElement("canvas");
+      keepAwakeCanvas.width = 2;
+      keepAwakeCanvas.height = 2;
+      const context = keepAwakeCanvas.getContext("2d");
+      if (!context) throw new Error("Could not create the fallback video canvas.");
+      context.fillStyle = "#000";
+      context.fillRect(0, 0, 2, 2);
+
+      keepAwakeVideo = document.createElement("video");
+      keepAwakeVideo.muted = true;
+      keepAwakeVideo.playsInline = true;
+      keepAwakeVideo.setAttribute("aria-hidden", "true");
+      keepAwakeVideo.style.cssText =
+        "position:fixed;width:1px;height:1px;left:0;bottom:0;opacity:0.01;pointer-events:none;";
+      keepAwakeVideo.srcObject = keepAwakeCanvas.captureStream(1);
+      document.body.appendChild(keepAwakeVideo);
+    } catch (error) {
+      console.warn("Could not create the keep-awake fallback:", error);
+      return;
+    }
+  }
+
+  try {
+    const playback = keepAwakeVideo.play();
+    if (playback) {
+      playback.catch(error => console.warn("Could not start the keep-awake fallback:", error));
+    }
+  } catch (error) {
+    console.warn("Could not start the keep-awake fallback:", error);
+  }
+}
+
+function keepScreenAwake() {
+  startKeepAwakeFallback();
+  if (!("wakeLock" in navigator) || wakeLock || wakeLockRequestPending) return;
+
+  wakeLockRequestPending = true;
+  try {
+    navigator.wakeLock.request("screen").then(lock => {
+      wakeLock = lock;
+      if (keepAwakeVideo) keepAwakeVideo.pause();
+      lock.addEventListener("release", () => {
+        if (wakeLock === lock) wakeLock = null;
+        if (document.visibilityState === "visible" && myName) {
+          startKeepAwakeFallback();
+        }
+      }, {once: true});
+    }).catch(error => {
+      console.warn("Could not acquire a screen wake lock:", error);
+    }).finally(() => {
+      wakeLockRequestPending = false;
+    });
+  } catch (error) {
+    wakeLockRequestPending = false;
+    console.warn("Could not acquire a screen wake lock:", error);
+  }
+}
 
 function show(id) {
   ["joinScreen","waitScreen","buzzScreen","wagerScreen","adminLoginScreen","adminScreen","finalWagerScreen","finalAnswerScreen"].forEach(x => {
@@ -211,6 +281,7 @@ function connect() {
   ws.onopen = () => {
     if (myName) {
       sendJoin();
+      keepScreenAwake();
     }
   };
 
@@ -347,10 +418,19 @@ function join() {
   if (!val) return;
   myName = val;
   localStorage.setItem("jeopardy_name", myName);
+  keepScreenAwake();
   if (ws && ws.readyState === WebSocket.OPEN) {
     sendJoin();
   }
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") {
+    if (keepAwakeVideo) keepAwakeVideo.pause();
+    return;
+  }
+  if (myName) keepScreenAwake();
+});
 
 function buzz() {
   if (!armed || hasBuzzed) return;
